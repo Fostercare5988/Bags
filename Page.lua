@@ -1,5 +1,5 @@
 -- The Bags page in ClassicAPI's Settings window (AddOn Options, or /bags):
--- columns, size and the item marks (1.1.0, the user's choice 2026-11-29).
+-- columns, size, the item marks (1.1.0, the user's choice 2026-11-29) and the minimap button (1.2.0).
 local _, B = ...
 
 local category
@@ -29,10 +29,15 @@ SettingsRegistrar:AddRegistrant(function()
         "A border in the item's quality colour: green, blue, purple or orange.")
     Settings.CreateCheckbox(category, Setting("glow", "New-item glow", B.Restyle),
         "Items you just got glow until you point at them or close your bags.")
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Minimap"))
+    Settings.CreateCheckbox(category, Setting("minimap", "Minimap button", function() B.MinimapButton() end),
+        "A button on the minimap: click it for your bags; right-click it for this page. Its tooltip counts the free slots.")
     Settings.RegisterAddOnCategory(category)
 end)
 
-SLASH_BAGS1 = "/bags"
-SlashCmdList.BAGS = function()
+function B.OpenPage()
     if category then Settings.OpenToCategory(category:GetID()) end
 end
+
+SLASH_BAGS1 = "/bags"
+SlashCmdList.BAGS = B.OpenPage

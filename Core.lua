@@ -4,7 +4,8 @@
 local _, B = ...
 BagsDB = BagsDB or {} -- restored first: LoadSavedVariablesFirst
 -- The page's rows (1.1.0, the user's choice 2026-11-29), at the look 1.0 had.
-B.DEFAULTS = { columns = 12, bankColumns = 12, scale = 1, quality = true, glow = true }
+B.DEFAULTS = { columns = 12, bankColumns = 12, scale = 1, quality = true, glow = true,
+    minimap = true, minimapAngle = 313 } -- 1.2.0: the minimap button and the angle it was dragged to
 -- Clear every saved key nothing owns (KNOWN_PATTERNS KP-64), and fill the defaults:
 -- the windows are made below, before the Settings window registers the page.
 for key in pairs(BagsDB) do

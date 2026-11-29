@@ -8,6 +8,7 @@ For **World of Warcraft 1.12.1** with [ClassicAPI](https://github.com/brues-code
 - **Slots used** in the header, with each bag's count in its tooltip. The **Keys** button shows your key ring.
 - **Quality borders, new-item glow** and **weapon poison badges** with the time or charges left.
 - **Your other characters:** read their bags, bank and money with the arrow by the title; item tooltips tell what they carry. Your own bank can be opened anywhere.
+- **Minimap button**, the tied sack: **click** for your bags, **right-click** for the settings, **drag** to move it. Its tooltip counts your free slots and shows your money.
 - **Settings** (`/bags`, or AddOn Options > Bags): columns for the bags and the bank windows (12 to 24), the size of both, and switches for the quality borders and the new-item glow.
 
 ## Install
