@@ -3,7 +3,7 @@
 -- itself out again only when a bag's size changes. Doc headings: ClassicAPI's docs/API.md.
 local _, B = ...
 local Store = B.Store
-local COLS, STEP = 12, 40 -- a 37-pixel slot and 3 of space
+local STEP = 40 -- a 37-pixel slot and 3 of space; the columns are the page's
 local BACKDROP = { bgFile = "Interface\\ChatFrame\\ChatFrameBackground", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
     tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }
 local Window = {}
@@ -50,9 +50,10 @@ local function Free(w)
     end
 end
 
--- Every slot in a grid of 12, the bag bar above it when shown.
+-- Every slot in a grid of the page's columns, the bag bar above it when shown.
 local function Layout(w)
     local top, n = BagsDB.bagBar[w.kind] and 64 or 30, 0
+    local cols = w.kind == "bank" and BagsDB.bankColumns or BagsDB.columns
     B.BagBar(w)
     for _, bag in ipairs(w.bags) do
         local h = w.holders[bag]
@@ -60,14 +61,14 @@ local function Layout(w)
         for slot = 1, h.size do
             local b = B.Button(h, slot)
             b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", w, "TOPLEFT", 8 + n % COLS * STEP, -top - math.floor(n / COLS) * STEP)
+            b:SetPoint("TOPLEFT", w, "TOPLEFT", 8 + n % cols * STEP, -top - math.floor(n / cols) * STEP)
             b:Show()
             n = n + 1
         end
         for slot = h.size + 1, #h.buttons do h.buttons[slot]:Hide() end
     end
-    w:SetWidth(COLS * STEP + 13)
-    w:SetHeight(top + math.max(1, math.ceil(n / COLS)) * STEP + 33)
+    w:SetWidth(cols * STEP + 13)
+    w:SetHeight(top + math.max(1, math.ceil(n / cols)) * STEP + 33)
     w.drawnOwner, w.wasLive, w.hadBar = w.owner, w:Live(), BagsDB.bagBar[w.kind]
 end
 
@@ -251,6 +252,7 @@ function B.NewWindow(kind, name, bags, x, y)
     local alpha = kind == "bank" and 1 or 0.81
     w:SetBackdropColor(0, 0, 0, alpha)
     w:SetBackdropBorderColor(1, 1, 1, alpha)
+    w:SetScale(BagsDB.scale)
     -- The first place; a place the player dragged is the client's (layout-cache.txt).
     if not w:IsUserPlaced() then w:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y) end
     w:RegisterForDrag("LeftButton")
@@ -317,6 +319,23 @@ function B.NewWindow(kind, name, bags, x, y)
         c:HookScript("OnLeave", function() GameTooltip:Hide() end)
     end
     return w
+end
+
+-- The page's rows: the columns and the item marks lay out and draw a shown
+-- window again (a hidden one does at its next show); the size keeps each
+-- window's top left where it is.
+function B.Restyle()
+    for _, w in ipairs({ B.inventory, B.bank }) do w:Refresh() end
+end
+function B.Rescale()
+    for _, w in ipairs({ B.inventory, B.bank }) do
+        local old, left, top = w:GetScale(), w:GetLeft(), w:GetTop()
+        w:SetScale(BagsDB.scale)
+        if left and top then
+            w:ClearAllPoints()
+            w:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * old / BagsDB.scale, top * old / BagsDB.scale)
+        end
+    end
 end
 
 -- One search for both windows (### C_Container.SetItemSearch).

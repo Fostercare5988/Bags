@@ -3,8 +3,16 @@
 -- and the windows that open by themselves. Doc headings: ClassicAPI's docs/API.md.
 local _, B = ...
 BagsDB = BagsDB or {} -- restored first: LoadSavedVariablesFirst
--- Clear every saved key nothing owns.
-for key in pairs(BagsDB) do if key ~= "bagBar" and key ~= "keys" then BagsDB[key] = nil end end
+-- The page's rows (1.1.0, the user's choice 2026-11-29), at the look 1.0 had.
+B.DEFAULTS = { columns = 12, bankColumns = 12, scale = 1, quality = true, glow = true }
+-- Clear every saved key nothing owns (KNOWN_PATTERNS KP-64), and fill the defaults:
+-- the windows are made below, before the Settings window registers the page.
+for key in pairs(BagsDB) do
+    if B.DEFAULTS[key] == nil and key ~= "bagBar" and key ~= "keys" then BagsDB[key] = nil end
+end
+for key, value in pairs(B.DEFAULTS) do
+    if type(BagsDB[key]) ~= type(value) then BagsDB[key] = value end
+end
 BagsDB.bagBar = type(BagsDB.bagBar) == "table" and BagsDB.bagBar or { inventory = false, bank = true }
 
 -- The first places: bags right, bank left.

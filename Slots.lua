@@ -40,8 +40,10 @@ local function Cooldown(b)
     end
 end
 
+-- The page's New-item glow switch.
 local function Glow(b)
-    if b.new and not b.glow then
+    local on = b.new and BagsDB.glow
+    if on and not b.glow then
         local g = b:CreateTexture(nil, "OVERLAY")
         g:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
         g:SetBlendMode("ADD")
@@ -54,7 +56,7 @@ local function Glow(b)
         fade:SetFromAlpha(1); fade:SetToAlpha(0.3); fade:SetDuration(0.8)
         b.glow = g
     end
-    if b.new then
+    if on then
         b.glow:Show()
         if not b.glow.pulse:IsPlaying() then b.glow.pulse:Play() end
     elseif b.glow and b.glow:IsShown() then
@@ -116,7 +118,7 @@ local function Show(b, texture, count, quality)
     b.icon:SetTexture(texture)
     b.count = count or 0 -- the stock stack split reads it
     if b.count > 1 then b.countText:SetText(b.count > 999 and "*" or b.count); b.countText:Show() else b.countText:Hide() end
-    local c = QUALITY[quality]
+    local c = BagsDB.quality and QUALITY[quality] -- the page's Quality borders switch
     if c then b.edge:SetBackdropBorderColor(c[1], c[2], c[3]); b.edge:Show() else b.edge:Hide() end
 end
 
