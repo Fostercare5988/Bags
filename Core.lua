@@ -20,6 +20,7 @@ BagsDB.bagBar = type(BagsDB.bagBar) == "table" and BagsDB.bagBar or { inventory 
 B.inventory = B.NewWindow("inventory", "BagsInventory", { 0, 1, 2, 3, 4, -2 }, 1078, 495)
 B.bank = B.NewWindow("bank", "BagsBank", { -1, 5, 6, 7, 8, 9, 10 }, 192, 898)
 local inventory, bank = B.inventory, B.bank
+B.windows = { inventory, bank }
 
 -- The game's bag keys and buttons open our window for bags 0-4; every other
 -- bag keeps the stock function; the key button shows or hides the keys in ours.
@@ -32,26 +33,29 @@ function OpenAllBags(forceOpen) if forceOpen then inventory:Open() else inventor
 function CloseAllBags() inventory:Hide() end
 function ToggleBag(id) if Ours(id) then inventory:Toggle() else return stock.ToggleBag(id) end end
 function OpenBag(id) if Ours(id) then inventory:Open(true) else return stock.OpenBag(id) end end
-function ToggleKeyRing() BagsDB.keys = not BagsDB.keys; inventory:Open() end -- the stock key button
+-- The stock key button and key: closed bags open with the keys shown.
+function ToggleKeyRing() BagsDB.keys = not (inventory:IsShown() and BagsDB.keys); inventory:Open() end
 function CloseBag(id) if Ours(id) then inventory:Close(true) else return stock.CloseBag(id) end end
 
 -- The stock bank frame shows itself on BANKFRAME_OPENED (BankFrame.lua:125): ours does instead.
 BankFrame:UnregisterEvent("BANKFRAME_OPENED")
 
 local events = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
-    "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MAIL_CLOSED" }) do
+for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "BANKFRAME_OPENED",
+    "BANKFRAME_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MAIL_CLOSED" }) do
     events:RegisterEvent(e)
 end
 events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         C_Container.SetItemSearch("") -- a search stays over /reload (### C_Container.SetItemSearch)
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        inventory:Prepare() -- the first one only, under the loading screen
+        events:UnregisterEvent("PLAYER_ENTERING_WORLD")
     elseif event == "PLAYER_LOGOUT" then
         B.Store.SaveBags()
     elseif event == "BANKFRAME_OPENED" then
         B.atBank = true
-        B.Store.SaveBank()
-        bank:Open(true, B.Store.Me())
+        bank:Open(true, B.Store.Me()) -- its draw writes the bank to the record
         inventory:Open(true)
     elseif event == "BANKFRAME_CLOSED" then
         B.atBank = nil

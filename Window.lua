@@ -31,8 +31,11 @@ local function Size(w, bag)
     return rec and tonumber(rec.size) or 0
 end
 
+local function Columns(w) return w.kind == "bank" and BagsDB.bankColumns or BagsDB.columns end
+
 local function Resized(w)
-    if w.drawnOwner ~= w.owner or w.wasLive ~= w:Live() or w.hadBar ~= BagsDB.bagBar[w.kind] then return true end
+    if w.drawnOwner ~= w.owner or w.wasLive ~= w:Live() or w.hadBar ~= BagsDB.bagBar[w.kind]
+        or w.drawnCols ~= Columns(w) then return true end
     for _, bag in ipairs(w.bags) do if Size(w, bag) ~= w.holders[bag].size then return true end end
 end
 
@@ -53,7 +56,7 @@ end
 -- Every slot in a grid of the page's columns, the bag bar above it when shown.
 local function Layout(w)
     local top, n = BagsDB.bagBar[w.kind] and 64 or 30, 0
-    local cols = w.kind == "bank" and BagsDB.bankColumns or BagsDB.columns
+    local cols = Columns(w)
     B.BagBar(w)
     for _, bag in ipairs(w.bags) do
         local h = w.holders[bag]
@@ -69,7 +72,7 @@ local function Layout(w)
     end
     w:SetWidth(cols * STEP + 13)
     w:SetHeight(top + math.max(1, math.ceil(n / cols)) * STEP + 33)
-    w.drawnOwner, w.wasLive, w.hadBar = w.owner, w:Live(), BagsDB.bagBar[w.kind]
+    w.drawnOwner, w.wasLive, w.hadBar, w.drawnCols = w.owner, w:Live(), BagsDB.bagBar[w.kind], cols
 end
 
 local function DrawBag(w, bag, what)
@@ -78,43 +81,39 @@ local function DrawBag(w, bag, what)
 end
 
 -- What changed since the last frame: bags (w.dirty), locks, search and new items
--- (w.light), cooldowns (w.cool), or the shape (w.relayout).
+-- (w.light), cooldowns (w.cool), everything (w.redraw, an opening), or the shape
+-- (w.relayout, or a size, owner, bar or column count that differs).
 local function Flush(w)
     w.armed = nil
     if w:IsShown() then
-        local live = w:Live()
-        if w.relayout or Resized(w) then
-            Layout(w)
-            for _, bag in ipairs(w.bags) do DrawBag(w, bag) end
-            if live and w.kind == "bank" then Store.SaveBank() end
-        else
-            for bag in pairs(w.dirty) do
+        local live, full = w:Live(), w.relayout or Resized(w)
+        if full then Layout(w) elseif w.redraw or w.light then B.BagBar(w) end -- a bag picked up is locked
+        local all, pass = full or w.redraw, (w.light and w.cool) and "all" or w.light and "light" or w.cool and "cool"
+        for _, bag in ipairs(w.bags) do
+            if all or w.dirty[bag] then
                 DrawBag(w, bag)
-                if live and w.kind == "bank" then Store.SaveBag(bag) end
+                if live and w.kind == "bank" then Store.SaveBag(bag) end -- the record follows the open bank
+            elseif pass then
+                DrawBag(w, bag, pass)
             end
-            if w.light or w.cool then
-                for _, bag in ipairs(w.bags) do DrawBag(w, bag, (w.light and w.cool) and "all" or w.light and "light" or "cool") end
-            end
-            if w.light then B.BagBar(w) end -- a bag picked up is locked
         end
         Free(w)
     end
     table.wipe(w.dirty)
-    w.relayout, w.light, w.cool = nil, nil, nil
+    w.relayout, w.redraw, w.light, w.cool = nil, nil, nil, nil
 end
 local function Arm(w) if not w.armed then w.armed = true; C_Timer.After(0, w.flush) end end
 
 local LIVE = { "BAG_UPDATE", "BAG_UPDATE_DELAYED", "BAG_CLOSED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN",
     "INVENTORY_SEARCH_UPDATE", "GET_ITEM_INFO_RECEIVED" }
+local BANK = { "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED" }
 local function Listen(w, on)
     local live = on and w:Live()
     for _, e in ipairs(LIVE) do if live then w:RegisterEvent(e) else w:UnregisterEvent(e) end end
     if on and not live then w:RegisterEvent("GET_ITEM_INFO_RECEIVED") end
     local new, bank = live and w.kind == "inventory", live and w.kind == "bank"
     if new then w:RegisterEvent("BAG_NEW_ITEMS_UPDATED") else w:UnregisterEvent("BAG_NEW_ITEMS_UPDATED") end
-    for _, e in ipairs({ "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED" }) do
-        if bank then w:RegisterEvent(e) else w:UnregisterEvent(e) end
-    end
+    for _, e in ipairs(BANK) do if bank then w:RegisterEvent(e) else w:UnregisterEvent(e) end end
 end
 
 local function OnEvent(w, event, bag)
@@ -151,10 +150,12 @@ local function MoneyTip()
     GameTooltip:Show()
 end
 
+-- A hidden window heard nothing, so an opening draws every slot; it lays them
+-- out again only when the shape changed (Resized).
 function Window:Refresh()
     if not self:IsShown() then return end
     Listen(self, true)
-    self.relayout = true
+    self.redraw = true
     Flush(self)
     Money(self)
     local name = self:Owner()
@@ -222,7 +223,7 @@ local function Menu(w)
     local function Forget()
         local name = w:Owner()
         Store.Forget(name)
-        for _, other in ipairs({ B.inventory, B.bank }) do if other.owner == name then other.owner = nil; other:Refresh() end end
+        for _, other in ipairs(B.windows) do if other.owner == name then other.owner = nil; other:Refresh() end end
     end
     w.menu = CreateFrame("DropdownButton", nil, w, "WowStyle1ArrowDropdownTemplate")
     w.menu:SetupMenu(function(_, root)
@@ -325,10 +326,10 @@ end
 -- window again (a hidden one does at its next show); the size keeps each
 -- window's top left where it is.
 function B.Restyle()
-    for _, w in ipairs({ B.inventory, B.bank }) do w:Refresh() end
+    for _, w in ipairs(B.windows) do w:Refresh() end
 end
 function B.Rescale()
-    for _, w in ipairs({ B.inventory, B.bank }) do
+    for _, w in ipairs(B.windows) do
         local old, left, top = w:GetScale(), w:GetLeft(), w:GetTop()
         w:SetScale(BagsDB.scale)
         if left and top then
@@ -341,7 +342,11 @@ end
 -- One search for both windows (### C_Container.SetItemSearch).
 function B.Search(text)
     C_Container.SetItemSearch(text or "")
-    for _, w in ipairs({ B.inventory, B.bank }) do
-        if w and w.search:GetText() ~= text then w.search:SetText(text) end
+    for _, w in ipairs(B.windows) do
+        if w.search:GetText() ~= text then w.search:SetText(text) end
     end
 end
+
+-- The slots made under the loading screen, so the first opening makes no frame
+-- (/lag, 2026-11-30: that opening took 15 to 23 ms). A bag not known yet is made at need.
+function Window:Prepare() Layout(self) end

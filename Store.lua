@@ -96,10 +96,6 @@ function Store.SaveBags()
     for bag = 0, 4 do Store.SaveBag(bag) end
     Char(me, true).money = GetMoney()
 end
-function Store.SaveBank()
-    Store.SaveBag(-1)
-    for bag = 5, 10 do Store.SaveBag(bag) end
-end
 
 -- What a character carries of each item, built at the first tooltip that needs it.
 local function Counts(name)

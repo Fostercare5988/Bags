@@ -21,12 +21,24 @@ local function EnchantIcon(id)
     return icons[id]
 end
 
--- Search, lock and a cooldown waiting to start, in that order of strength.
+-- Search, lock and a cooldown waiting to start, in that order of strength. Written
+-- only when it changes: a lock pass reaches every slot (ITEM_LOCK_CHANGED has no payload).
 local function Shade(b)
     local grey = b.filtered and 0.3 or b.locked and 0.5 or b.waiting and 0.4 or 1
+    if b.grey == grey then return end
+    b.grey = grey
     b.icon:SetDesaturated((b.filtered or b.locked) and 1 or nil)
     b.icon:SetVertexColor(grey, grey, grey)
-    b.edge:SetAlpha(b.filtered and 0.25 or 1)
+    if b.edge then b.edge:SetAlpha(b.filtered and 0.25 or 1) end
+end
+
+-- The cooldown and the quality edge are made on a slot's first need: most never have one.
+local function Edge(b)
+    b.edge = CreateFrame("Frame", nil, b)
+    b.edge:SetPoint("TOPLEFT", b, "TOPLEFT", -2, 2)
+    b.edge:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
+    b.edge:SetBackdrop(EDGE)
+    return b.edge
 end
 
 local function Cooldown(b)
@@ -34,7 +46,10 @@ local function Cooldown(b)
     if b.hasItem and not b.stored then start, duration, enable = GetContainerItemCooldown(b.bag, b:GetID()) end
     b.waiting = duration > 0 and enable == 0
     if start > 0 and duration > 0 and enable > 0 then
-        if b.cdStart ~= start then b.cooldown:SetCooldown(start, duration); b.cdStart = start end
+        if b.cdStart ~= start then
+            if not b.cooldown then b.cooldown = CreateFrame("Cooldown", nil, b); b.cooldown:SetAllPoints(b) end
+            b.cooldown:SetCooldown(start, duration); b.cdStart = start
+        end
     elseif b.cdStart then
         b.cooldown:Clear(); b.cdStart = nil
     end
@@ -119,7 +134,13 @@ local function Show(b, texture, count, quality)
     b.count = count or 0 -- the stock stack split reads it
     if b.count > 1 then b.countText:SetText(b.count > 999 and "*" or b.count); b.countText:Show() else b.countText:Hide() end
     local c = BagsDB.quality and QUALITY[quality] -- the page's Quality borders switch
-    if c then b.edge:SetBackdropBorderColor(c[1], c[2], c[3]); b.edge:Show() else b.edge:Hide() end
+    if c then
+        local edge = b.edge or Edge(b)
+        edge:SetBackdropBorderColor(c[1], c[2], c[3]); edge:Show()
+    elseif b.edge then
+        b.edge:Hide()
+    end
+    b.grey = nil -- a new texture: the shade is written again
 end
 
 -- A full redraw, or only the lock, search and new marks ("light"), or the cooldown ("cool").
@@ -135,6 +156,8 @@ function B.Draw(b, owner, what)
     elseif what == "cool" then
         if b.hasItem then Cooldown(b); Shade(b) end
         return
+    elseif what and not b.hasItem then -- "light" or "all" (light and cool)
+        return -- an empty slot has no lock, search or new mark; an item put in fires BAG_UPDATE
     else
         b.stored, b.link = nil, nil
         local item = C_Container.GetContainerItemInfo(b.bag, b:GetID(), info)
@@ -190,13 +213,6 @@ function B.Button(holder, slot)
     b:SetID(slot)
     b.bag, b.window = holder:GetID(), holder:GetParent()
     b.icon, b.countText = _G[name .. "IconTexture"], _G[name .. "Count"]
-    b.cooldown = CreateFrame("Cooldown", nil, b)
-    b.cooldown:SetAllPoints(b)
-    b.edge = CreateFrame("Frame", nil, b)
-    b.edge:SetPoint("TOPLEFT", b, "TOPLEFT", -2, 2)
-    b.edge:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
-    b.edge:SetBackdrop(EDGE)
-    b.edge:Hide()
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:RegisterForDrag("LeftButton")
     b:SetScript("OnClick", OnClick)
