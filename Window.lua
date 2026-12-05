@@ -259,8 +259,7 @@ function B.NewWindow(kind, name, bags, x, y)
     w:RegisterForDrag("LeftButton")
     w:SetScript("OnDragStart", function() this:StartMoving() end)
     w:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
-    local function Run() Flush(w) end -- made once: errors reach the error handler
-    w.flush = function() xpcall(Run, geterrorhandler()) end
+    w.flush = function() Flush(w) end -- made once
     w:SetScript("OnEvent", OnEvent)
     w:SetScript("OnShow", function() PlaySound("igBackPackOpen"); this:Refresh() end)
     w:SetScript("OnHide", function()
