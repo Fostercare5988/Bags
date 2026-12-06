@@ -1,6 +1,6 @@
 -- Bags: the item slots of both windows, made on first need. A live slot is read
 -- with one C_Container.GetContainerItemInfo call into one buffer; a stored slot
--- comes from the record (Store.lua). Doc headings are ClassicAPI's docs/API.md.
+-- comes from the record (Store.lua). Doc headings are ClassicAPI's docs/api.
 local _, B = ...
 local Store = B.Store
 

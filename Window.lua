@@ -1,6 +1,6 @@
 -- Bags: the inventory and bank windows, from one builder. A window listens only
 -- while it shows, redraws only the bags that changed, once per frame, and lays
--- itself out again only when a bag's size changes. Doc headings: ClassicAPI's docs/API.md.
+-- itself out again only when a bag's size changes. Doc headings: ClassicAPI's docs/api.
 local _, B = ...
 local Store = B.Store
 local STEP = 40 -- a 37-pixel slot and 3 of space; the columns are the page's

@@ -1,6 +1,6 @@
 -- Bags: one window for the bags and one for the bank, in place of the stock ones.
 -- Core: the saved table, the stock bag functions taken over, the bank taken over,
--- and the windows that open by themselves. Doc headings: ClassicAPI's docs/API.md.
+-- and the windows that open by themselves. Doc headings: ClassicAPI's docs/api.
 local _, B = ...
 BagsDB = BagsDB or {} -- restored first: LoadSavedVariablesFirst
 -- The page's rows (1.1.0, the user's choice 2026-11-29), at the look 1.0 had.

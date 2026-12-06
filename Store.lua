@@ -1,5 +1,5 @@
 -- Bags: the record of each character's bags, bank and money, for the stored views
--- and the tooltip counts. Doc headings are ClassicAPI's docs/API.md.
+-- and the tooltip counts. Doc headings are ClassicAPI's docs/api.
 -- GAP: no DLL keeps the last-seen bags and bank of the account's characters ("The
 -- main bank and the bank bags are available only while the bank window is open",
 -- ### C_Container.GetContainerNumFreeSlots). A DLL should keep them per character,
