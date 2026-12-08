@@ -21,15 +21,39 @@ local function EnchantIcon(id)
     return icons[id]
 end
 
--- Search, lock and a cooldown waiting to start, in that order of strength. Written
--- only when it changes: a lock pass reaches every slot (ITEM_LOCK_CHANGED has no payload).
+-- Search (or an enchant it does not fit), lock and a cooldown waiting to start, in
+-- that order of strength. Written only when it changes: a lock pass reaches every
+-- slot (ITEM_LOCK_CHANGED has no payload).
 local function Shade(b)
-    local grey = b.filtered and 0.3 or b.locked and 0.5 or b.waiting and 0.4 or 1
+    local out = b.filtered or b.unfit
+    local grey = out and 0.3 or b.locked and 0.5 or b.waiting and 0.4 or 1
     if b.grey == grey then return end
     b.grey = grey
-    b.icon:SetDesaturated((b.filtered or b.locked) and 1 or nil)
+    b.icon:SetDesaturated((out or b.locked) and 1 or nil)
     b.icon:SetVertexColor(grey, grey, grey)
-    if b.edge then b.edge:SetAlpha(b.filtered and 0.25 or 1) end
+    if b.edge then b.edge:SetAlpha(out and 0.25 or 1) end
+end
+
+-- While an enchant, oil or stone waits for an item (B.enchanting, read once a
+-- redraw), a bag item it fits is lit with the action button's gold edge and one
+-- it does not fit is dimmed as a search dims it; the bank and stored views are
+-- left alone (### C_Item.DoesItemMatchTargetEnchantingSpell).
+local function Fit(b)
+    local fits
+    if B.enchanting and b.hasItem and not b.stored and b.window.kind == "inventory" then
+        where.bagID, where.slotIndex = b.bag, b:GetID()
+        fits = C_Item.DoesItemMatchTargetEnchantingSpell(where)
+        b.unfit = not fits
+    else
+        b.unfit = nil
+    end
+    if fits and not b.lit then
+        b.lit = b:CreateTexture(nil, "OVERLAY")
+        b.lit:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+        b.lit:SetBlendMode("ADD")
+        b.lit:SetAllPoints(b)
+    end
+    if b.lit then b.lit:SetShown(fits) end
 end
 
 -- The cooldown and the quality edge are made on a slot's first need: most never have one.
@@ -163,12 +187,12 @@ function B.Draw(b, owner, what)
         local item = C_Container.GetContainerItemInfo(b.bag, b:GetID(), info)
         b.locked, b.filtered = item and item.isLocked, item and item.isFiltered
         b.new = item and b.bag >= 0 and b.bag <= 4 and C_NewItems.IsNewItem(b.bag, b:GetID())
-        if what == "light" then Glow(b); Shade(b); return end
+        if what == "light" then Glow(b); Fit(b); Shade(b); return end
         b.hasItem, b.readable = item and 1, item and item.isReadable
         if item and not (item.iconFileID and item.quality) then b.window.missing = true end
         Show(b, item and (item.iconFileID or QUESTION), item and item.stackCount, item and item.quality)
     end
-    Cooldown(b); B.Enchant(b); Glow(b); Shade(b)
+    Cooldown(b); B.Enchant(b); Glow(b); Fit(b); Shade(b)
 end
 
 -- The tooltip on the side away from the screen's edge, as the stock slots do.

@@ -13,6 +13,7 @@ function Window:Live() return not self.owner and (self.kind == "inventory" or B.
 
 -- Opened by hand, or by itself (a merchant, the mailbox): only the second closes by itself.
 function Window:Open(auto, owner)
+    self.forEnchant = nil -- Core sets it after an opening for a waiting enchant
     if owner ~= nil then self.owner = owner ~= Store.Me() and owner or nil end
     if self:IsShown() then
         if not auto then self.auto = nil end
@@ -86,6 +87,7 @@ end
 local function Flush(w)
     w.armed = nil
     if w:IsShown() then
+        B.enchanting = C_Spell.TargetSpellIsEnchanting() -- once a redraw (Slots.lua Fit)
         local live, full = w:Live(), w.relayout or Resized(w)
         if full then Layout(w) elseif w.redraw or w.light then B.BagBar(w) end -- a bag picked up is locked
         local all, pass = full or w.redraw, (w.light and w.cool) and "all" or w.light and "light" or w.cool and "cool"
@@ -102,17 +104,21 @@ local function Flush(w)
     table.wipe(w.dirty)
     w.relayout, w.redraw, w.light, w.cool = nil, nil, nil, nil
 end
+-- w.flush is a container made once: passed again it makes nothing, where a Lua
+-- function makes a container each time (### C_FunctionContainers.CreateCallback).
 local function Arm(w) if not w.armed then w.armed = true; C_Timer.After(0, w.flush) end end
 
 local LIVE = { "BAG_UPDATE", "BAG_UPDATE_DELAYED", "BAG_CLOSED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN",
     "INVENTORY_SEARCH_UPDATE", "GET_ITEM_INFO_RECEIVED" }
 local BANK = { "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED" }
+-- An enchant starting, changing or ending (### ENCHANT_SPELL_SELECTED / UPDATE_SPELL_TARGET_ITEM_CONTEXT events).
+local INVENTORY = { "BAG_NEW_ITEMS_UPDATED", "UPDATE_SPELL_TARGET_ITEM_CONTEXT" }
 local function Listen(w, on)
     local live = on and w:Live()
     for _, e in ipairs(LIVE) do if live then w:RegisterEvent(e) else w:UnregisterEvent(e) end end
     if on and not live then w:RegisterEvent("GET_ITEM_INFO_RECEIVED") end
     local new, bank = live and w.kind == "inventory", live and w.kind == "bank"
-    if new then w:RegisterEvent("BAG_NEW_ITEMS_UPDATED") else w:UnregisterEvent("BAG_NEW_ITEMS_UPDATED") end
+    for _, e in ipairs(INVENTORY) do if new then w:RegisterEvent(e) else w:UnregisterEvent(e) end end
     for _, e in ipairs(BANK) do if bank then w:RegisterEvent(e) else w:UnregisterEvent(e) end end
 end
 
@@ -130,7 +136,7 @@ local function OnEvent(w, event, bag)
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         if w.missing then w.missing = nil; for _, b in ipairs(w.bags) do w.dirty[b] = true end; Arm(w) end
     else
-        w.light = true; Arm(w) -- ITEM_LOCK_CHANGED, INVENTORY_SEARCH_UPDATE, BAG_NEW_ITEMS_UPDATED
+        w.light = true; Arm(w) -- ITEM_LOCK_CHANGED, INVENTORY_SEARCH_UPDATE, BAG_NEW_ITEMS_UPDATED, UPDATE_SPELL_TARGET_ITEM_CONTEXT
     end
 end
 
@@ -259,13 +265,13 @@ function B.NewWindow(kind, name, bags, x, y)
     w:RegisterForDrag("LeftButton")
     w:SetScript("OnDragStart", function() this:StartMoving() end)
     w:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
-    w.flush = function() Flush(w) end -- made once
+    w.flush = C_FunctionContainers.CreateCallback(function() Flush(w) end) -- made once
     w:SetScript("OnEvent", OnEvent)
     w:SetScript("OnShow", function() PlaySound("igBackPackOpen"); this:Refresh() end)
     w:SetScript("OnHide", function()
         PlaySound("igBackPackClose")
         Listen(this, false)
-        this.owner, this.auto = nil, nil
+        this.owner, this.auto, this.forEnchant = nil, nil, nil
         this.search:SetText("")
         this.search:ClearFocus()
         if this.kind == "inventory" then C_NewItems.ClearAll() end

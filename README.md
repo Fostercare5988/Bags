@@ -7,6 +7,7 @@ For **World of Warcraft 1.12.1** with [ClassicAPI](https://github.com/brues-code
 - **Search, Sort and a bag bar.** Search dims what does not match. Sort fills your bags (right-click: from the other end). The bag bar puts bags in and takes them out.
 - **Slots used** in the header, with each bag's count in its tooltip. The **Keys** button shows your key ring.
 - **Quality borders, new-item glow** and **weapon poison badges** with the time or charges left.
+- **Enchants, oils and stones:** while one waits for you to pick an item, the items it fits light up gold and the rest go grey. If something in your bags fits, they open by themselves and close again when you are done.
 - **Your other characters:** read their bags, bank and money with the arrow by the title; item tooltips tell what they carry. Your own bank can be opened anywhere.
 - **Minimap button**, the tied sack: **click** for your bags, **right-click** for the settings, **drag** to move it. Its tooltip counts your free slots and shows your money.
 - **Settings** (`/bags`, or AddOn Options > Bags): columns for the bags and the bank windows (12 to 24), the size of both, and switches for the quality borders and the new-item glow.
@@ -17,6 +18,6 @@ For **World of Warcraft 1.12.1** with [ClassicAPI](https://github.com/brues-code
 
 ## What it calls
 
-ClassicAPI: `C_Container.GetContainerItemInfo`, `GetContainerNumSlots`, `SetItemSearch`, `SortBags`, `SortBankBags` and `Get`/`SetSortBagsRightToLeft`, `BAG_UPDATE_DELAYED` and `INVENTORY_SEARCH_UPDATE`, `C_NewItems`, `C_Item.GetItemTempEnchantInfo`, `GetEnchantInfo` and `GetItemInfo`, `C_Spell.GetSpellTexture`, the Cooldown frame, animation groups, the `OnTooltipSetItem` script with `GameTooltip:GetItem`, the menu dropdown, `C_Timer.After`.
+ClassicAPI: `C_Container.GetContainerItemInfo`, `GetContainerNumSlots`, `SetItemSearch`, `SortBags`, `SortBankBags` and `Get`/`SetSortBagsRightToLeft`, `BAG_UPDATE_DELAYED` and `INVENTORY_SEARCH_UPDATE`, `C_NewItems`, `C_Item.GetItemTempEnchantInfo`, `GetEnchantInfo` and `GetItemInfo`, `C_Spell.GetSpellTexture` and `TargetSpellIsEnchanting`, `C_Item.DoesItemMatchTargetEnchantingSpell`, `ENCHANT_SPELL_SELECTED` and `UPDATE_SPELL_TARGET_ITEM_CONTEXT`, the Cooldown frame, animation groups, the `OnTooltipSetItem` script with `GameTooltip:GetItem`, the menu dropdown, `C_Timer.After` with a callback made once (`C_FunctionContainers.CreateCallback`).
 
 Nothing runs per frame: a closed window listens to nothing, and an open one redraws only the bags that changed.

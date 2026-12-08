@@ -40,9 +40,33 @@ function CloseBag(id) if Ours(id) then inventory:Close(true) else return stock.C
 -- The stock bank frame shows itself on BANKFRAME_OPENED (BankFrame.lua:125): ours does instead.
 BankFrame:UnregisterEvent("BANKFRAME_OPENED")
 
+-- An enchant, oil or stone that fits an item in the bags opens them, as the modern
+-- client's bags do (ItemButtonUtil.OpenAndFilterBags), and its end shuts them
+-- again, unless you or a merchant opened them since (Window:Open clears the mark).
+-- ### ENCHANT_SPELL_SELECTED / UPDATE_SPELL_TARGET_ITEM_CONTEXT events.
+local where = {}
+local function Fits()
+    for bag = 0, 4 do
+        where.bagID = bag
+        for slot = 1, C_Container.GetContainerNumSlots(bag) do
+            where.slotIndex = slot
+            if C_Item.DoesItemMatchTargetEnchantingSpell(where) then return true end
+        end
+    end
+end
+local function Enchant(event)
+    local waiting = C_Spell.TargetSpellIsEnchanting() -- the spell may be gone by the event
+    if event == "ENCHANT_SPELL_SELECTED" then
+        if waiting and not inventory:IsShown() and Fits() then inventory:Open(true); inventory.forEnchant = true end
+    elseif not waiting and inventory.forEnchant then
+        inventory:Close(true)
+    end
+end
+
 local events = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "BANKFRAME_OPENED",
-    "BANKFRAME_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MAIL_CLOSED" }) do
+    "BANKFRAME_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MAIL_CLOSED",
+    "ENCHANT_SPELL_SELECTED", "UPDATE_SPELL_TARGET_ITEM_CONTEXT" }) do
     events:RegisterEvent(e)
 end
 events:SetScript("OnEvent", function(_, event)
@@ -61,6 +85,8 @@ events:SetScript("OnEvent", function(_, event)
         B.atBank = nil
         bank:Hide()
         inventory:Close(true)
+    elseif event == "ENCHANT_SPELL_SELECTED" or event == "UPDATE_SPELL_TARGET_ITEM_CONTEXT" then
+        Enchant(event)
     elseif event == "AUCTION_HOUSE_SHOW" then
         inventory:Open(true)
     else
