@@ -3,7 +3,7 @@
 ## Notes: One window for your bags and one for the bank: search, sort, free space, quality borders, new-item glow, weapon poison badges, items lit for an enchant or oil, and your other characters' bags
 ## Author: Fostercare5988
 ## X-Maintainer: Fostercare5988
-## Version: 1.3.0
+## Version: 1.3.1
 ## IconTexture: Interface\AddOns\Bags\media\Bags-Icon
 ## SavedVariables: BagsStore
 ## SavedVariablesPerCharacter: BagsDB

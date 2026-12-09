@@ -19,8 +19,8 @@ SettingsRegistrar:AddRegistrant(function()
     end
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Windows"))
     -- From 12: the header's buttons and the count need that width.
-    Slider("columns", "Bag columns", 12, 24, 1, "How many slots across the bags window.", B.Restyle)
-    Slider("bankColumns", "Bank columns", 12, 24, 1, "How many slots across the bank window.", B.Restyle)
+    Slider("columns", "Bag columns", 10, 24, 1, "How many slots across the bags window.", B.Restyle)
+    Slider("bankColumns", "Bank columns", 10, 24, 1, "How many slots across the bank window.", B.Restyle)
     Slider("scale", "Size", 0.7, 1.3, 0.05, "The size of both windows; each keeps its top left where it is.", B.Rescale)
     layout:AddInitializer(CreateSettingsButtonInitializer("Your bags", "Open", function() B.inventory:Toggle() end,
         "Opens or closes your bags, to see the change.", true))

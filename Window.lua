@@ -165,7 +165,10 @@ function Window:Refresh()
     Flush(self)
     Money(self)
     local name = self:Owner()
-    self.title:SetText(name .. (self.kind == "bank" and "'s Bank" or "'s Inventory"))
+    -- Under 12 columns the bags window's top line has no room for "'s Inventory"
+    -- beside the menu and the used count; the bank's has (one button less).
+    local what = self.kind == "bank" and "'s Bank" or Columns(self) >= 12 and "'s Inventory" or ""
+    self.title:SetText(name .. what)
     self.menu:SetShown(#Store.Owners() > 1)
     local live = self:Live()
     self.sort:SetEnabled(live)

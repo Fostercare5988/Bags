@@ -10,7 +10,7 @@ For **World of Warcraft 1.12.1** with [ClassicAPI](https://github.com/brues-code
 - **Enchants, oils and stones:** while one waits for you to pick an item, the items it fits light up gold and the rest go grey. If something in your bags fits, they open by themselves and close again when you are done.
 - **Your other characters:** read their bags, bank and money with the arrow by the title; item tooltips tell what they carry. Your own bank can be opened anywhere.
 - **Minimap button**, the tied sack: **click** for your bags, **right-click** for the settings, **drag** to move it. Its tooltip counts your free slots and shows your money.
-- **Settings** (`/bags`, or AddOn Options > Bags): columns for the bags and the bank windows (12 to 24), the size of both, and switches for the quality borders and the new-item glow.
+- **Settings** (`/bags`, or AddOn Options > Bags): columns for the bags and the bank windows (10 to 24), the size of both, and switches for the quality borders and the new-item glow.
 
 ## Install
 
