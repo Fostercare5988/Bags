@@ -198,8 +198,7 @@ end
 -- The tooltip on the side away from the screen's edge, as the stock slots do.
 function B.Side(f) return (f:GetRight() or 0) >= GetScreenWidth() / 2 and "ANCHOR_LEFT" or "ANCHOR_RIGHT" end
 
-local function OnEnter()
-    local b = this
+local function OnEnter(b)
     if b.stored then
         if b.link then GameTooltip:SetOwner(b, B.Side(b)); GameTooltip:SetHyperlink(b.link); GameTooltip:Show() end
     elseif b.bag == -1 then
@@ -214,10 +213,9 @@ local function OnLeave() GameTooltip:Hide(); ResetCursor() end
 
 -- A live slot is the stock one: the global is looked up at each click, since Mail
 -- and shootyepgp replace ContainerFrameItemButton_OnClick after we load.
-local function OnClick()
-    local b = this
-    if not b.stored then return ContainerFrameItemButton_OnClick(arg1) end
-    if arg1 ~= "LeftButton" or not b.link then return end
+local function OnClick(b, click)
+    if not b.stored then return ContainerFrameItemButton_OnClick(click) end
+    if click ~= "LeftButton" or not b.link then return end
     if IsControlKeyDown() then
         DressUpItemLink(b.link)
     elseif IsShiftKeyDown() and ChatFrameEditBox:IsShown() then
@@ -225,8 +223,8 @@ local function OnClick()
         if link then ChatFrameEditBox:Insert((string.gsub(link, "item:[%-%d:]+", b.link, 1))) end
     end
 end
-local function OnDrag() if not this.stored then ContainerFrameItemButton_OnClick("LeftButton", 1) end end
-local function OnHide() if this.hasStackSplit == 1 then StackSplitFrame:Hide() end end
+local function OnDrag(self) if not self.stored then ContainerFrameItemButton_OnClick("LeftButton", 1) end end
+local function OnHide(self) if self.hasStackSplit == 1 then StackSplitFrame:Hide() end end
 
 function B.Button(holder, slot)
     local b = holder.buttons[slot]

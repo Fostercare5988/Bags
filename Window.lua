@@ -141,16 +141,16 @@ local function OnEvent(w, event, bag)
 end
 
 -- The live money, which you can pick up; a stored character's, which you cannot.
-local function MoneyType(money, kind) local old = this; this = money; MoneyFrame_SetType(kind); this = old end
+local function MoneyType(money, kind) local old = this; this = money; MoneyFrame_SetType(kind); this = old end -- vanillaforge-ignore: this-global (the stock function reads it)
 local function Money(w)
     local live = not w.owner
     MoneyType(w.money, live and "PLAYER" or "STATIC")
     w.money.staticMoney = Store.Money(w:Owner())
     MoneyFrame_Update(w.money:GetName(), live and GetMoney() or w.money.staticMoney)
 end
-local function MoneyTip()
+local function MoneyTip(self)
     if #Store.Owners() < 2 then return end
-    GameTooltip:SetOwner(this, B.Side(this))
+    GameTooltip:SetOwner(self, B.Side(self))
     GameTooltip:SetText("Total on " .. GetRealmName())
     SetTooltipMoney(GameTooltip, Store.Total() - Store.Money(Store.Me()) + GetMoney())
     GameTooltip:Show()
@@ -183,9 +183,9 @@ local function Button(w, text, width, onClick, tip)
     b:SetSize(width, 18)
     b:SetText(text)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b:SetScript("OnClick", function() onClick(w, arg1) end)
-    b:SetScript("OnEnter", function()
-        GameTooltip:SetOwner(this, "ANCHOR_TOP")
+    b:SetScript("OnClick", function(_, click) onClick(w, click) end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(tip[1], 1, 1, 1)
         if tip[2] then GameTooltip:AddLine(tip[2]) end
         GameTooltip:Show()
@@ -210,9 +210,9 @@ local function ToggleBar(w)
 end
 local function ToggleBank(w) if B.bank:IsShown() then B.bank:Hide() else B.bank:Open(nil, w:Owner()) end end
 
-local function FreeTip()
-    local w = this:GetParent()
-    GameTooltip:SetOwner(this, "ANCHOR_TOP")
+local function FreeTip(self)
+    local w = self:GetParent()
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText("Slots used", 1, 1, 1)
     for _, bag in ipairs(w.bags) do
         local h = w.holders[bag]
@@ -266,19 +266,19 @@ function B.NewWindow(kind, name, bags, x, y)
     -- The first place; a place the player dragged is the client's (layout-cache.txt).
     if not w:IsUserPlaced() then w:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y) end
     w:RegisterForDrag("LeftButton")
-    w:SetScript("OnDragStart", function() this:StartMoving() end)
-    w:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
+    w:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    w:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
     w.flush = C_FunctionContainers.CreateCallback(function() Flush(w) end) -- made once
     w:SetScript("OnEvent", OnEvent)
-    w:SetScript("OnShow", function() PlaySound("igBackPackOpen"); this:Refresh() end)
-    w:SetScript("OnHide", function()
+    w:SetScript("OnShow", function(self) PlaySound("igBackPackOpen"); self:Refresh() end)
+    w:SetScript("OnHide", function(self)
         PlaySound("igBackPackClose")
-        Listen(this, false)
-        this.owner, this.auto, this.forEnchant = nil, nil, nil
-        this.search:SetText("")
-        this.search:ClearFocus()
-        if this.kind == "inventory" then C_NewItems.ClearAll() end
-        if this.kind == "bank" and B.atBank then CloseBankFrame() end
+        Listen(self, false)
+        self.owner, self.auto, self.forEnchant = nil, nil, nil
+        self.search:SetText("")
+        self.search:ClearFocus()
+        if self.kind == "inventory" then C_NewItems.ClearAll() end
+        if self.kind == "bank" and B.atBank then CloseBankFrame() end
     end)
     tinsert(UISpecialFrames, name)
 
@@ -315,8 +315,8 @@ function B.NewWindow(kind, name, bags, x, y)
     w.search = CreateFrame("EditBox", name .. "Search", w, "SearchBoxTemplate")
     w.search:SetSize(150, 20)
     w.search:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 14, 7)
-    w.search:HookScript("OnTextChanged", function() B.Search(this:GetText()) end)
-    w.search:SetScript("OnEscapePressed", function() this:SetText(""); this:ClearFocus() end)
+    w.search:HookScript("OnTextChanged", function(self) B.Search(self:GetText()) end)
+    w.search:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
     w.money = CreateFrame("Frame", name .. "Money", w, "SmallMoneyFrameTemplate")
     w.money:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", 0, 12)
     w.money:EnableMouse(true)

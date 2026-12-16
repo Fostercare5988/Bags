@@ -7,10 +7,10 @@ local EMPTY = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag"
 local function Slot(icon) return ContainerIDToInventoryID(icon:GetID()) end
 local function Live(icon) return icon.window:Live() end
 
-local function OnClick() if Live(this) then PutItemInBag(Slot(this)) end end
-local function OnDrag() if Live(this) then PickupBagFromSlot(Slot(this)) end end
-local function OnEnter()
-    local icon, holder = this, this.window.holders[this:GetID()]
+local function OnClick(self) if Live(self) then PutItemInBag(Slot(self)) end end
+local function OnDrag(self) if Live(self) then PickupBagFromSlot(Slot(self)) end end
+local function OnEnter(icon)
+    local holder = icon.window.holders[icon:GetID()]
     GameTooltip:SetOwner(icon, B.Side(icon))
     if icon.link then
         GameTooltip:SetHyperlink(icon.link)
@@ -20,9 +20,9 @@ local function OnEnter()
     GameTooltip:Show()
     for slot = 1, holder.size or 0 do holder.buttons[slot]:LockHighlight() end
 end
-local function OnLeave()
+local function OnLeave(self)
     GameTooltip:Hide()
-    local holder = this.window.holders[this:GetID()]
+    local holder = self.window.holders[self:GetID()]
     for slot = 1, holder.size or 0 do holder.buttons[slot]:UnlockHighlight() end
 end
 
@@ -30,8 +30,8 @@ local function Buy()
     BankFrame.nextSlotCost = GetBankSlotCost((GetNumBankSlots())) -- the stock dialog shows it
     StaticPopup_Show("CONFIRM_BUY_BANK_SLOT")
 end
-local function BuyTip()
-    GameTooltip:SetOwner(this, "ANCHOR_RIGHT")
+local function BuyTip(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(BANKSLOTPURCHASE)
     SetTooltipMoney(GameTooltip, GetBankSlotCost((GetNumBankSlots())))
     GameTooltip:Show()

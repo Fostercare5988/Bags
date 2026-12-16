@@ -118,25 +118,25 @@ local function Counts(name)
 end
 
 -- Other characters' bags and banks, and your own bank, in item tooltips.
-local function OnItem()
-    local _, link, id = this:GetItem()
-    if not id or this.bagsItem == link then return end
-    this.bagsItem = link
+local function OnItem(self)
+    local _, link, id = self:GetItem()
+    if not id or self.bagsItem == link then return end
+    self.bagsItem = link
     local added
     for _, name in ipairs(Store.Owners()) do
         local t = Counts(name)[id]
         if t and name == me and t[2] > 0 then
-            this:AddLine("Bank: " .. t[2], 1, 1, 0)
+            self:AddLine("Bank: " .. t[2], 1, 1, 0)
             added = true
         elseif t and name ~= me then
-            this:AddLine(name .. " has" .. (t[1] > 0 and " " .. t[1] .. " (Bags)" or "")
+            self:AddLine(name .. " has" .. (t[1] > 0 and " " .. t[1] .. " (Bags)" or "")
                 .. (t[2] > 0 and " " .. t[2] .. " (Bank)" or ""), 1, 1, 0)
             added = true
         end
     end
-    if added then this:Show() end
+    if added then self:Show() end
 end
-local function OnCleared() this.bagsItem = nil end
+local function OnCleared(self) self.bagsItem = nil end
 for _, tip in ipairs({ GameTooltip, ItemRefTooltip }) do
     tip:HookScript("OnTooltipSetItem", OnItem)
     tip:HookScript("OnTooltipCleared", OnCleared)
