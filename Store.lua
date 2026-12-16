@@ -12,7 +12,8 @@ local Store = {}
 B.Store = Store
 
 local realm, me, owners
-local index, dirty, buf = {}, {}, {} -- index[name][itemID] = { bags, bank }
+local index, buf = {}, {} -- index[name][itemID] = { bags, bank }
+local function Bank(bag) return bag < 0 or bag > 4 end
 local function Realm()
     if not realm then
         realm, me = GetRealmName(), UnitName("player")
@@ -78,7 +79,7 @@ end
 
 function Store.SaveBag(bag)
     local c = Char(Store.Me(), true)
-    dirty[me] = true
+    if Bank(bag) then index[me] = nil end
     local size = C_Container.GetContainerNumSlots(bag)
     if size == 0 then c.bags[bag] = nil; return end
     local rec = c.bags[bag] or {}
@@ -92,18 +93,42 @@ function Store.SaveBag(bag)
     end
     c.bags[bag] = rec
 end
-function Store.SaveBags()
-    for bag = 0, 4 do Store.SaveBag(bag) end
-    Char(me, true).money = GetMoney()
-end
 
--- What a character carries of each item, built at the first tooltip that needs it.
+-- Your bags and money are written as they change. Logging out is too late: the client
+-- frees your character before it fires PLAYER_LEAVING_WORLD and PLAYER_LOGOUT (WoW.exe
+-- 1.12.1, 0x467800, read 2026-12-16), and the record written there said 0 gold and no
+-- bags. Its own clean-up can still fire PLAYER_MONEY by then (0x4BF635), so nothing is
+-- read outside the world (### IsPlayerInWorld). Each time you enter it, every bag you
+-- wear gets a BAG_UPDATE (0x4F8CC0); the backpack gets none. In a fight every poison
+-- charge and durability loss of worn gear counts as a change of the backpack
+-- (ClassicAPI src/bag/UpdateDelayed.cpp), so what changed there is written at its end.
+local changed = {}
+local function Save()
+    for bag in pairs(changed) do changed[bag] = nil; Store.SaveBag(bag) end
+end
+local ON = {
+    PLAYER_ENTERING_WORLD = function(c) c.money = GetMoney(); Store.SaveBag(0) end,
+    PLAYER_MONEY = function(c) c.money = GetMoney() end,
+    BAG_UPDATE = function(_, bag) if not Bank(bag) then changed[bag] = true end end,
+    BAG_UPDATE_DELAYED = function() if not UnitAffectingCombat("player") then Save() end end,
+    PLAYER_REGEN_ENABLED = Save,
+    -- A bag taken out, which still answers as it fires; one put in its place has a BAG_UPDATE.
+    BAG_CLOSED = function(c, bag) c.bags[bag] = nil end,
+}
+local events = CreateFrame("Frame")
+for event in pairs(ON) do events:RegisterEvent(event) end
+events:SetScript("OnEvent", function(_, event, bag)
+    if IsPlayerInWorld() then ON[event](Char(Store.Me(), true), bag) end
+end)
+
+-- What a character has of each item, built at the first tooltip that needs it: of your
+-- own only the bank, for the tooltips tell no more of you.
 local function Counts(name)
-    if index[name] and not dirty[name] then return index[name] end
+    if index[name] then return index[name] end
     local own, c = {}, Char(name)
     for bag, rec in pairs(c and c.bags or own) do
-        local bank = bag == -1 or bag >= 5
-        for slot, s in pairs(rec) do
+        local bank = Bank(bag)
+        for slot, s in pairs((bank or name ~= me) and rec or {}) do
             local id = type(slot) == "number" and type(s) == "string" and tonumber(string.match(s, "^(%d+)"))
             if id then
                 local t = own[id] or { 0, 0 }
@@ -113,7 +138,7 @@ local function Counts(name)
             end
         end
     end
-    index[name], dirty[name] = own, nil
+    index[name] = own
     return own
 end
 

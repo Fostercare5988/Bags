@@ -64,8 +64,8 @@ local function Enchant(event)
 end
 
 local events = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "BANKFRAME_OPENED",
-    "BANKFRAME_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MAIL_CLOSED",
+for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
+    "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MAIL_CLOSED",
     "ENCHANT_SPELL_SELECTED", "UPDATE_SPELL_TARGET_ITEM_CONTEXT" }) do
     events:RegisterEvent(e)
 end
@@ -75,8 +75,6 @@ events:SetScript("OnEvent", function(_, event)
     elseif event == "PLAYER_ENTERING_WORLD" then
         inventory:Prepare() -- the first one only, under the loading screen
         events:UnregisterEvent("PLAYER_ENTERING_WORLD")
-    elseif event == "PLAYER_LOGOUT" then
-        B.Store.SaveBags()
     elseif event == "BANKFRAME_OPENED" then
         B.atBank = true
         bank:Open(true, B.Store.Me()) -- its draw writes the bank to the record

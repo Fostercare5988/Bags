@@ -152,7 +152,7 @@ local function MoneyTip(self)
     if #Store.Owners() < 2 then return end
     GameTooltip:SetOwner(self, B.Side(self))
     GameTooltip:SetText("Total on " .. GetRealmName())
-    SetTooltipMoney(GameTooltip, Store.Total() - Store.Money(Store.Me()) + GetMoney())
+    SetTooltipMoney(GameTooltip, Store.Total())
     GameTooltip:Show()
 end
 

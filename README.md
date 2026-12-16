@@ -18,6 +18,6 @@ For **World of Warcraft 1.12.1** with [ClassicAPI](https://github.com/brues-code
 
 ## What it calls
 
-ClassicAPI: `C_Container.GetContainerItemInfo`, `GetContainerNumSlots`, `SetItemSearch`, `SortBags`, `SortBankBags` and `Get`/`SetSortBagsRightToLeft`, `BAG_UPDATE_DELAYED` and `INVENTORY_SEARCH_UPDATE`, `C_NewItems`, `C_Item.GetItemTempEnchantInfo`, `GetEnchantInfo` and `GetItemInfo`, `C_Spell.GetSpellTexture` and `TargetSpellIsEnchanting`, `C_Item.DoesItemMatchTargetEnchantingSpell`, `ENCHANT_SPELL_SELECTED` and `UPDATE_SPELL_TARGET_ITEM_CONTEXT`, the Cooldown frame, animation groups, the `OnTooltipSetItem` script with `GameTooltip:GetItem`, the menu dropdown, `C_Timer.After` with a callback made once (`C_FunctionContainers.CreateCallback`).
+ClassicAPI: `C_Container.GetContainerItemInfo`, `GetContainerNumSlots`, `SetItemSearch`, `SortBags`, `SortBankBags` and `Get`/`SetSortBagsRightToLeft`, `BAG_UPDATE_DELAYED` and `INVENTORY_SEARCH_UPDATE`, `IsPlayerInWorld`, `C_NewItems`, `C_Item.GetItemTempEnchantInfo`, `GetEnchantInfo` and `GetItemInfo`, `C_Spell.GetSpellTexture` and `TargetSpellIsEnchanting`, `C_Item.DoesItemMatchTargetEnchantingSpell`, `ENCHANT_SPELL_SELECTED` and `UPDATE_SPELL_TARGET_ITEM_CONTEXT`, the Cooldown frame, animation groups, the `OnTooltipSetItem` script with `GameTooltip:GetItem`, the menu dropdown, `C_Timer.After` with a callback made once (`C_FunctionContainers.CreateCallback`).
 
-Nothing runs per frame: a closed window listens to nothing, and an open one redraws only the bags that changed.
+Nothing runs per frame: an open window redraws only the bags that changed, and with both closed a change only writes that bag to your character's record.
