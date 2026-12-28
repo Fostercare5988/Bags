@@ -5,22 +5,25 @@ local _, B = ...
 BagsDB = BagsDB or {} -- restored first: LoadSavedVariablesFirst
 -- The page's rows (1.1.0, the user's choice 2026-11-29), at the look 1.0 had.
 B.DEFAULTS = { columns = 12, bankColumns = 12, scale = 1, quality = true, glow = true,
-    minimap = true, minimapAngle = 313 } -- 1.2.0: the minimap button and the angle it was dragged to
+    minimap = true, minimapAngle = 313, -- 1.2.0: the minimap button and the angle it was dragged to
+    alpha = 0.8, bankAlpha = 1, slotAlpha = 1 } -- 1.4.0: how solid the windows and the slots are
 -- Clear every saved key nothing owns (KNOWN_PATTERNS KP-64), and fill the defaults:
 -- the windows are made below, before the Settings window registers the page.
 for key in pairs(BagsDB) do
-    if B.DEFAULTS[key] == nil and key ~= "bagBar" and key ~= "keys" then BagsDB[key] = nil end
+    if B.DEFAULTS[key] == nil and key ~= "bagBar" and key ~= "keys" and key ~= "hidden" then BagsDB[key] = nil end
 end
 for key, value in pairs(B.DEFAULTS) do
     if type(BagsDB[key]) ~= type(value) then BagsDB[key] = value end
 end
 BagsDB.bagBar = type(BagsDB.bagBar) == "table" and BagsDB.bagBar or { inventory = false, bank = true }
+BagsDB.hidden = type(BagsDB.hidden) == "table" and BagsDB.hidden or {} -- bag -> its item ID (BagBar.lua, B.Hidden)
 
 -- The first places: bags right, bank left.
 B.inventory = B.NewWindow("inventory", "BagsInventory", { 0, 1, 2, 3, 4, -2 }, 1078, 495)
 B.bank = B.NewWindow("bank", "BagsBank", { -1, 5, 6, 7, 8, 9, 10 }, 192, 898)
 local inventory, bank = B.inventory, B.bank
 B.windows = { inventory, bank }
+B.Opacity()
 
 -- The game's bag keys and buttons open our window for bags 0-4; every other
 -- bag keeps the stock function; the key button shows or hides the keys in ours.
@@ -48,7 +51,7 @@ local where = {}
 local function Fits()
     for bag = 0, 4 do
         where.bagID = bag
-        for slot = 1, C_Container.GetContainerNumSlots(bag) do
+        for slot = 1, B.Hidden(inventory, bag) and 0 or C_Container.GetContainerNumSlots(bag) do
             where.slotIndex = slot
             if C_Item.DoesItemMatchTargetEnchantingSpell(where) then return true end
         end

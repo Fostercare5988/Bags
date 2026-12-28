@@ -4,6 +4,7 @@
 local _, B = ...
 local Store = B.Store
 local STEP = 40 -- a 37-pixel slot and 3 of space; the columns are the page's
+local NARROW = 10 -- under this many columns the buttons have a line of their own below the name
 local BACKDROP = { bgFile = "Interface\\ChatFrame\\ChatFrameBackground", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
     tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }
 local Window = {}
@@ -27,12 +28,20 @@ function Window:Toggle() if self:IsShown() then self:Hide() else self:Open() end
 
 local function Size(w, bag)
     if bag == -2 then return BagsDB.keys and w:Live() and GetKeyRingSize() or 0 end -- the keys, when shown
+    if B.Hidden(w, bag) then return 0 end
     if w:Live() then return C_Container.GetContainerNumSlots(bag) end
     local rec = Store.Bag(w:Owner(), bag)
     return rec and tonumber(rec.size) or 0
 end
 
-local function Columns(w) return w.kind == "bank" and BagsDB.bankColumns or BagsDB.columns end
+-- The page's columns, or as many more as it takes for the window to fit on the screen: 127 is
+-- the header's two lines, the bag bar and the foot.
+local function Columns(w)
+    local slots = 0
+    for _, bag in ipairs(w.bags) do slots = slots + Size(w, bag) end
+    local rows = math.floor((UIParent:GetHeight() / BagsDB.scale - 127) / STEP)
+    return math.max(w.kind == "bank" and BagsDB.bankColumns or BagsDB.columns, math.ceil(slots / rows))
+end
 
 local function Resized(w)
     if w.drawnOwner ~= w.owner or w.wasLive ~= w:Live() or w.hadBar ~= BagsDB.bagBar[w.kind]
@@ -50,15 +59,21 @@ local function Free(w)
     end
     if w.freeSlots ~= free or w.totalSlots ~= total then -- no new text while nothing changes
         w.freeSlots, w.totalSlots = free, total
-        w.free:SetText(total - free .. " / " .. total .. " Used")
+        w.free:SetText(total - free .. " / " .. total .. (w.drawnCols < NARROW and "" or " Used"))
     end
 end
 
--- Every slot in a grid of the page's columns, the bag bar above it when shown.
+-- Every slot in a grid of the columns, the bag bar above it when shown. A narrow window has
+-- its buttons and count on a second line (the user's pick, 2026-12-28).
 local function Layout(w)
-    local top, n = BagsDB.bagBar[w.kind] and 64 or 30, 0
-    local cols = Columns(w)
+    local cols, n = Columns(w), 0
+    local narrow = cols < NARROW
+    local top = narrow and 60 or 30
     B.BagBar(w)
+    if BagsDB.bagBar[w.kind] then
+        w.bar:SetPoint("TOPLEFT", w, "TOPLEFT", 8, -top)
+        top = top + 34
+    end
     for _, bag in ipairs(w.bags) do
         local h = w.holders[bag]
         h.size = Size(w, bag)
@@ -73,6 +88,19 @@ local function Layout(w)
     end
     w:SetWidth(cols * STEP + 13)
     w:SetHeight(top + math.max(1, math.ceil(n / cols)) * STEP + 33)
+    w.sort:ClearAllPoints()
+    w.count:ClearAllPoints()
+    if narrow then
+        w.sort:SetPoint("RIGHT", w, "TOPRIGHT", -8, -43) -- its edge on the last column's
+        w.count:SetPoint("LEFT", w, "TOPLEFT", 14, -43) -- under the name
+    else
+        w.sort:SetPoint("RIGHT", w.close, "LEFT", 0, 0)
+        w.count:SetPoint("RIGHT", w.barButton, "LEFT", -6, 0)
+    end
+    w.count:SetWidth(narrow and 48 or 90)
+    w.free:SetJustifyH(narrow and "LEFT" or "RIGHT")
+    w.search:SetWidth(math.min(150, cols * STEP - 132)) -- the money beside it can be 5 digits of gold
+    w.freeSlots = nil -- the count is worded again
     w.drawnOwner, w.wasLive, w.hadBar, w.drawnCols = w.owner, w:Live(), BagsDB.bagBar[w.kind], cols
 end
 
@@ -109,7 +137,7 @@ end
 local function Arm(w) if not w.armed then w.armed = true; C_Timer.After(0, w.flush) end end
 
 local LIVE = { "BAG_UPDATE", "BAG_UPDATE_DELAYED", "BAG_CLOSED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN",
-    "INVENTORY_SEARCH_UPDATE", "GET_ITEM_INFO_RECEIVED" }
+    "INVENTORY_SEARCH_UPDATE", "GET_ITEM_INFO_RECEIVED", "QUEST_ACCEPTED", "QUEST_REMOVED" }
 local BANK = { "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED" }
 -- An enchant starting, changing or ending (### ENCHANT_SPELL_SELECTED / UPDATE_SPELL_TARGET_ITEM_CONTEXT events).
 local INVENTORY = { "BAG_NEW_ITEMS_UPDATED", "UPDATE_SPELL_TARGET_ITEM_CONTEXT" }
@@ -135,6 +163,8 @@ local function OnEvent(w, event, bag)
         w.cool = true; Arm(w)
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         if w.missing then w.missing = nil; for _, b in ipairs(w.bags) do w.dirty[b] = true end; Arm(w) end
+    elseif event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED" then
+        w.redraw = true; Arm(w) -- the marks of the items that start a quest
     else
         w.light = true; Arm(w) -- ITEM_LOCK_CHANGED, INVENTORY_SEARCH_UPDATE, BAG_NEW_ITEMS_UPDATED, UPDATE_SPELL_TARGET_ITEM_CONTEXT
     end
@@ -165,9 +195,10 @@ function Window:Refresh()
     Flush(self)
     Money(self)
     local name = self:Owner()
-    -- Under 12 columns the bags window's top line has no room for "'s Inventory"
-    -- beside the menu and the used count; the bank's has (one button less).
-    local what = self.kind == "bank" and "'s Bank" or Columns(self) >= 12 and "'s Inventory" or ""
+    -- At 10 and 11 columns the bags window's top line has no room for "'s Inventory" beside
+    -- the count and the buttons; the bank's has (it has fewer).
+    local cols = self.drawnCols
+    local what = self.kind == "bank" and "'s Bank" or (cols < NARROW or cols >= 12) and "'s Inventory" or ""
     self.title:SetText(name .. what)
     self.menu:SetShown(#Store.Owners() > 1)
     local live = self:Live()
@@ -194,14 +225,15 @@ local function Button(w, text, width, onClick, tip)
     return b
 end
 
+-- A bag you hid is left alone: what you put away stays there, and nothing you see goes into it.
 local function Sort(w, button)
     if button == "RightButton" then
-        C_Container.SetSortBagsRightToLeft(not C_Container.GetSortBagsRightToLeft())
-    elseif w.kind == "bank" then
-        if B.atBank then C_Container.SortBankBags() end
-    else
-        C_Container.SortBags()
+        return C_Container.SetSortBagsRightToLeft(not C_Container.GetSortBagsRightToLeft())
     end
+    for _, bag in ipairs(w.bags) do
+        C_Container.SetBagSlotFlag(bag, Enum.BagSlotFlags.DisableAutoSort, B.Hidden(w, bag))
+    end
+    if w.kind ~= "bank" then C_Container.SortBags() elseif B.atBank then C_Container.SortBankBags() end
 end
 local function ToggleKeys(w) BagsDB.keys = not BagsDB.keys; w:Refresh() end
 local function ToggleBar(w)
@@ -216,11 +248,13 @@ local function FreeTip(self)
     GameTooltip:SetText("Slots used", 1, 1, 1)
     for _, bag in ipairs(w.bags) do
         local h = w.holders[bag]
+        local name = bag == 0 and "Backpack" or bag == -1 and "Bank" or bag == -2 and "Keys" or "Bag " .. (bag > 4 and bag - 4 or bag)
         if h.size > 0 then
             local r, g = 1, 1
             if h.free == 0 then g = 0.1 elseif h.free <= 2 then g = 0.82 end
-            GameTooltip:AddDoubleLine(bag == 0 and "Backpack" or bag == -1 and "Bank" or bag == -2 and "Keys" or "Bag " .. (bag > 4 and bag - 4 or bag),
-                h.size - h.free .. " / " .. h.size, 1, 1, 1, r, g, g == 1 and 1 or 0.1)
+            GameTooltip:AddDoubleLine(name, h.size - h.free .. " / " .. h.size, 1, 1, 1, r, g, g == 1 and 1 or 0.1)
+        elseif B.Hidden(w, bag) then
+            GameTooltip:AddDoubleLine(name, "hidden", 1, 1, 1, 0.5, 0.5, 0.5)
         end
     end
     GameTooltip:Show()
@@ -258,10 +292,7 @@ function B.NewWindow(kind, name, bags, x, y)
     w:EnableMouse(true)
     w:SetMovable(true)
     w:SetClampedToScreen(true)
-    w:SetBackdrop(BACKDROP)
-    local alpha = kind == "bank" and 1 or 0.81
-    w:SetBackdropColor(0, 0, 0, alpha)
-    w:SetBackdropBorderColor(1, 1, 1, alpha)
+    w:SetBackdrop(BACKDROP) -- its colours: B.Opacity
     w:SetScale(BagsDB.scale)
     -- The first place; a place the player dragged is the client's (layout-cache.txt).
     if not w:IsUserPlaced() then w:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y) end
@@ -289,8 +320,8 @@ function B.NewWindow(kind, name, bags, x, y)
     local close = CreateFrame("Button", nil, w, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", w, "TOPRIGHT", -2, -2)
     close:SetScript("OnClick", function() w:Hide() end)
-    w.sort = Button(w, "Sort", 40, Sort, { "Sort", "Right-click: fill from the other end" })
-    w.sort:SetPoint("RIGHT", close, "LEFT", 0, 0)
+    w.close = close
+    w.sort = Button(w, "Sort", 40, Sort, { "Sort", "Right-click: fill from the other end" }) -- placed by Layout
     local bar = Button(w, "Bags", 40, ToggleBar, { "Show or hide the bags", "Shift-click: show or hide your keys" })
     w.barButton = bar
     -- Left to right: Bags, Bank, Keys, a gap, Sort.
@@ -305,10 +336,9 @@ function B.NewWindow(kind, name, bags, x, y)
     end
     local free = CreateFrame("Button", nil, w)
     free:SetSize(90, 18)
-    free:SetPoint("RIGHT", bar, "LEFT", -6, 0)
+    w.count = free -- placed by Layout
     w.free = free:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     w.free:SetAllPoints(free)
-    w.free:SetJustifyH("RIGHT")
     free:SetScript("OnEnter", FreeTip)
     free:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
@@ -336,6 +366,17 @@ end
 function B.Restyle()
     for _, w in ipairs(B.windows) do w:Refresh() end
 end
+-- How solid each window is, and the art of its slots (Slots.lua makes them at the same).
+function B.Opacity()
+    for _, w in ipairs(B.windows) do
+        local alpha = w.kind == "bank" and BagsDB.bankAlpha or BagsDB.alpha
+        w:SetBackdropColor(0, 0, 0, alpha)
+        w:SetBackdropBorderColor(1, 1, 1, alpha)
+        for _, h in pairs(w.holders) do
+            for _, b in ipairs(h.buttons) do b.art:SetVertexColor(1, 1, 1, BagsDB.slotAlpha) end
+        end
+    end
+end
 function B.Rescale()
     for _, w in ipairs(B.windows) do
         local old, left, top = w:GetScale(), w:GetLeft(), w:GetTop()
@@ -344,6 +385,7 @@ function B.Rescale()
             w:ClearAllPoints()
             w:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * old / BagsDB.scale, top * old / BagsDB.scale)
         end
+        w:Refresh() -- the columns that fit on the screen differ with the size
     end
 end
 

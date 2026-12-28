@@ -8,6 +8,7 @@ local info, where, made = {}, {}, 0 -- the one item buffer and item location
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 -- Uncommon to legendary.
 local QUALITY = { [2] = { 0.05, 1, 0.15 }, [3] = { 0, 0.7, 1 }, [4] = { 0.85, 0.2, 1 }, [5] = { 1, 0.55, 0 } }
+local QUEST = { 1, 0.82, 0.2 }
 local EDGE = { edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16 }
 
 -- GAP: the icon of a temporary enchant. C_Item.GetEnchantInfo gives a name and a
@@ -19,6 +20,19 @@ local function EnchantIcon(id)
         icons[id] = e and e.spellID and C_Spell.GetSpellTexture(e.spellID) or QUESTION
     end
     return icons[id]
+end
+
+-- What an item is to quests: the ID of the quest it starts, true for any other quest item. It
+-- never changes and the answer is a new table each time, so an item is asked about once, when
+-- its data (its quality) is there (### C_Container.GetContainerItemQuestInfo).
+local quests = {}
+local function Quest(b, item)
+    local id = item.itemID
+    if quests[id] == nil and item.quality then
+        local quest = C_Container.GetContainerItemQuestInfo(b.bag, b:GetID())
+        quests[id] = quest.questID or quest.isQuestItem
+    end
+    return quests[id]
 end
 
 -- Search (or an enchant it does not fit), lock and a cooldown waiting to start, in
@@ -153,17 +167,31 @@ function B.Enchant(b)
     badge:Show()
 end
 
-local function Show(b, texture, count, quality)
+-- The page's Quality borders switch: the quality's colour, or a quest item's yellow, with a "!"
+-- on one that starts a quest you do not have.
+local function Border(b, quality, quest)
+    local c = BagsDB.quality and (quest and QUEST or QUALITY[quality])
+    if not c then
+        if b.edge then b.edge:Hide() end
+        return
+    end
+    local edge = b.edge or Edge(b)
+    edge:SetBackdropBorderColor(c[1], c[2], c[3]); edge:Show()
+    local starts = type(quest) == "number" and not C_QuestLog.IsOnQuest(quest)
+    if starts and not edge.starts then
+        edge.starts = edge:CreateTexture(nil, "OVERLAY")
+        edge.starts:SetTexture("Interface\\GossipFrame\\AvailableQuestIcon")
+        edge.starts:SetSize(16, 16)
+        edge.starts:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    end
+    if edge.starts then edge.starts:SetShown(starts) end
+end
+
+local function Show(b, texture, count, quality, quest)
     b.icon:SetTexture(texture)
     b.count = count or 0 -- the stock stack split reads it
     if b.count > 1 then b.countText:SetText(b.count > 999 and "*" or b.count); b.countText:Show() else b.countText:Hide() end
-    local c = BagsDB.quality and QUALITY[quality] -- the page's Quality borders switch
-    if c then
-        local edge = b.edge or Edge(b)
-        edge:SetBackdropBorderColor(c[1], c[2], c[3]); edge:Show()
-    elseif b.edge then
-        b.edge:Hide()
-    end
+    Border(b, quality, quest)
     b.grey = nil -- a new texture: the shade is written again
 end
 
@@ -172,11 +200,11 @@ function B.Draw(b, owner, what)
     if owner then
         b.stored, b.locked, b.filtered, b.new = true, nil, nil, nil
         local link, count = Store.Slot(owner, b.bag, b:GetID())
-        local _, quality, texture
-        if link then _, _, quality, _, _, _, _, _, _, texture = C_Item.GetItemInfo(link) end
+        local _, quality, texture, class
+        if link then _, _, quality, _, _, _, _, _, _, texture, _, class = C_Item.GetItemInfo(link) end
         if link and not texture then b.window.missing = true end
         b.link, b.hasItem = link, link and 1
-        Show(b, link and (texture or QUESTION), count, quality)
+        Show(b, link and (texture or QUESTION), count, quality, class == Enum.ItemClass.Questitem)
     elseif what == "cool" then
         if b.hasItem then Cooldown(b); Shade(b) end
         return
@@ -190,7 +218,7 @@ function B.Draw(b, owner, what)
         if what == "light" then Glow(b); Fit(b); Shade(b); return end
         b.hasItem, b.readable = item and 1, item and item.isReadable
         if item and not (item.iconFileID and item.quality) then b.window.missing = true end
-        Show(b, item and (item.iconFileID or QUESTION), item and item.stackCount, item and item.quality)
+        Show(b, item and (item.iconFileID or QUESTION), item and item.stackCount, item and item.quality, item and Quest(b, item))
     end
     Cooldown(b); B.Enchant(b); Glow(b); Fit(b); Shade(b)
 end
@@ -234,7 +262,8 @@ function B.Button(holder, slot)
     b = CreateFrame("Button", name, holder, "ItemButtonTemplate") -- no OnUpdate, unlike the stock slot
     b:SetID(slot)
     b.bag, b.window = holder:GetID(), holder:GetParent()
-    b.icon, b.countText = _G[name .. "IconTexture"], _G[name .. "Count"]
+    b.icon, b.countText, b.art = _G[name .. "IconTexture"], _G[name .. "Count"], _G[name .. "NormalTexture"]
+    b.art:SetVertexColor(1, 1, 1, BagsDB.slotAlpha) -- the page's Slot opacity (Window.lua, B.Opacity)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:RegisterForDrag("LeftButton")
     b:SetScript("OnClick", OnClick)
